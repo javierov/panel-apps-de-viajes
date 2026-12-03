@@ -275,12 +275,14 @@ function demoLoc(p,a){if(DATA.side.later)return"";const r=sideFor("demo:"+p.who+
   if(!r)return' <span class="dloc">…</span>';if(r.none||!r.locations)return"";const L=locItems(r.locations);if(!L.length)return' <span class="dloc">→ país aún sin datos</span>';
   return' <span class="dloc">→ '+L.slice(0,3).map(([n,c,fl])=>fl+esc(n)+(L.length>1?" "+c:"")).join(" · ")+"</span>"}
 /* ---------- pestañas que trae cada app: se leen del menú de su propia página (#nav [data-go]) ---------- */
+/* apps publicadas fuera de javierov.github.io (sitio de la Cata en Cloudflare): su dirección completa */
+const EXTERNAS={"la-asz-q4n":"https://viajes-a-la-medida.pages.dev/la-asz-q4n/"};
 const MENU={};/* clave → {tabs:[…]} o {fail:true} */
 function menuFor(key){if(!key||/^\(|^ev:/.test(key))return{fail:true};
   if(MENU[key])return MENU[key].done?MENU[key]:null;
   try{const c=JSON.parse(LS.get("pav-menu:"+key)||"null");if(c&&Date.now()-c.at<6*3600e3){MENU[key]=Object.assign({done:true},c);return MENU[key]}}catch(e){}
   const o=MENU[key]={done:false};
-  fetch("../"+key.split("/").map(encodeURIComponent).join("/")+"/",{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{
+  fetch(EXTERNAS[key]||("../"+key.split("/").map(encodeURIComponent).join("/")+"/"),{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{
     const d=new DOMParser().parseFromString(t,"text/html");
     const tabs=[...d.querySelectorAll("#nav [data-go]")].map(b=>b.textContent.replace(/\s+/g," ").trim()).filter(Boolean);
     if(!tabs.length)throw 0;o.tabs=[...new Set(tabs)];o.at=Date.now();LS.set("pav-menu:"+key,JSON.stringify({tabs:o.tabs,at:o.at}))
