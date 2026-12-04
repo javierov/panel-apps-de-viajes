@@ -278,7 +278,14 @@ function demoLoc(p,a){if(DATA.side.later)return"";const r=sideFor("demo:"+p.who+
 /* apps publicadas fuera de javierov.github.io (sitio de la Cata en Cloudflare): su dirección completa */
 const EXTERNAS={"la-asz-q4n":"https://viajes-a-la-medida.pages.dev/la-asz-q4n/"};
 const MENU={};/* clave → {tabs:[…]} o {fail:true} */
+/* apps sin página propia en javierov.github.io (la de Android va dentro de Google Play): su menú escrito a mano */
+const MENU_FIJO={"app":["Todos","Ruta pastelera","Costa norte","Costa sur","Interior","★ Medievales y con encanto","Billete extra"]};
+/* iconos que no están en ../<clave>/apple-touch-icon.png */
+const ICONOS={"app":"iconos/app.png"};
+/* apps que todavía no mandan «usó N min» */
+const SIN_TIEMPO={"app":"La app de Android aún no mide cuánto rato se usa (llega en la próxima versión)."};
 function menuFor(key){if(!key||/^\(|^ev:/.test(key))return{fail:true};
+  if(MENU_FIJO[key])return{done:true,tabs:MENU_FIJO[key]};
   if(MENU[key])return MENU[key].done?MENU[key]:null;
   try{const c=JSON.parse(LS.get("pav-menu:"+key)||"null");if(c&&Date.now()-c.at<6*3600e3){MENU[key]=Object.assign({done:true},c);return MENU[key]}}catch(e){}
   const o=MENU[key]={done:false};
@@ -327,7 +334,7 @@ function go(hash){ANIM=true;if(!view().app&&!view().demos)history.pushState({pav
 function back(){ANIM=true;if(history.state&&history.state.pav)history.back();else{history.replaceState(null,"",location.pathname+location.search);render();scrollTo(0,0)}}
 let ANIM=true;/* las barras se animan solo al entrar en una pantalla, no en cada actualización */
 addEventListener("popstate",()=>{ANIM=true;render();scrollTo(0,0)});
-function avatar(a){return`<span class="av" style="background:${a.col}">${esc((a.title||"?").replace(/^(Escapada a|Mis|App)\s+/i,"").trim()[0]||"?")}${/^ev:|^\(/.test(a.key)?"":`<img src="../${a.key.split("/").map(encodeURIComponent).join("/")}/apple-touch-icon.png?d=${ymd(new Date())}" alt="" loading="lazy" onerror="this.remove()">`}</span>`}
+function avatar(a){return`<span class="av" style="background:${a.col}">${esc((a.title||"?").replace(/^(Escapada a|Mis|App)\s+/i,"").trim()[0]||"?")}${/^ev:|^\(/.test(a.key)?"":`<img src="${ICONOS[a.key]||"../"+a.key.split("/").map(encodeURIComponent).join("/")+"/apple-touch-icon.png"}?d=${ymd(new Date())}" alt="" loading="lazy" onerror="this.remove()">`}</span>`}
 function lastTxt(a){const recent=a.last&&Date.now()-a.last<3600e3;return a.last?(recent?'<i>● </i>':"")+"Última vez "+ago(a.last):(LS.get("pav-desde")?"Nada desde que empezaste a contar":"Sin actividad")}
 function actCard(stats,col,title){const r=range();let vals,labels,sub;
   if(per==="hoy"){const by=new Array(24).fill(0);const today=ymd(new Date());localHourly(stats).forEach(x=>{if(ymd(x.t)===today)by[x.t.getHours()]+=x.n});vals=by;labels=by.map((_,i)=>i%3?"":i+"h");sub="visitas por hora"}
@@ -401,7 +408,7 @@ function sizeName(s){const m={phone:"Celular",largephone:"Celular grande",tablet
 function detail(a){
   const cat={tab:[],stop:[],go:[],time:{},style:[],other:[]};
   a.ev.forEach(e=>{const t=e.act;let m;
-    if(m=t.match(/^pestaña (.+)$/))cat.tab.push([m[1],e.n]);
+    if(m=t.match(/^pestaña:? (.+)$/))cat.tab.push([m[1],e.n]);
     else if(m=t.match(/^abrió parada: (.+)$/))cat.stop.push([m[1],e.n]);
     else if(m=t.match(/^cómo llegar: (.+)$/))cat.go.push([m[1],e.n]);
     else if(m=t.match(/^usó (\d+) min$/))cat.time[m[1]]=(cat.time[m[1]]||0)+e.n;
@@ -412,7 +419,7 @@ function detail(a){
   const hh=localHourly(a.stats).concat(...a.ev.map(e=>localHourly(e.stats)));
   let s=`<h3>A qué hora la usan</h3>${heat(hh,a.col)}`;
   if(a.folio){s+=`<h3>Apps que tocaron</h3>${barsList(srt(cat.tap||[]),a.col)}`;return s}
-  s+=`<h3>Cuánto rato seguido</h3><div class="steps">${[1,5,15,30,60].map(m=>`<div class="step${cat.time[m]?" on":""}"><b>${cat.time[m]||0}</b><span>${m} min</span></div>`).join("")}</div><p class="note">Veces que alguien llegó a ese tiempo con la app en pantalla.</p>`;
+  s+=SIN_TIEMPO[a.key]&&!Object.keys(cat.time).length?`<h3>Cuánto rato seguido</h3><p class="note">${SIN_TIEMPO[a.key]}</p>`:`<h3>Cuánto rato seguido</h3><div class="steps">${[1,5,15,30,60].map(m=>`<div class="step${cat.time[m]?" on":""}"><b>${cat.time[m]||0}</b><span>${m} min</span></div>`).join("")}</div><p class="note">Veces que alguien llegó a ese tiempo con la app en pantalla.</p>`;
   const M=menuFor(a.key);
   if(M&&M.tabs){const n={};cat.tab.forEach(([t,v])=>{n[t]=(n[t]||0)+v});
     const inMenu=M.tabs.map(t=>[t,n[t]||0]),extra=srt(cat.tab.filter(([t])=>!M.tabs.includes(t)));
