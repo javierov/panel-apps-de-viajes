@@ -327,7 +327,7 @@ function go(hash){ANIM=true;if(!view().app&&!view().demos)history.pushState({pav
 function back(){ANIM=true;if(history.state&&history.state.pav)history.back();else{history.replaceState(null,"",location.pathname+location.search);render();scrollTo(0,0)}}
 let ANIM=true;/* las barras se animan solo al entrar en una pantalla, no en cada actualización */
 addEventListener("popstate",()=>{ANIM=true;render();scrollTo(0,0)});
-function avatar(a){return`<span class="av" style="background:${a.col}">${esc((a.title||"?").replace(/^(Escapada a|Mis|App)\s+/i,"").trim()[0]||"?")}${/^ev:|^\(/.test(a.key)?"":`<img src="../${a.key.split("/").map(encodeURIComponent).join("/")}/apple-touch-icon.png" alt="" loading="lazy" onerror="this.remove()">`}</span>`}
+function avatar(a){return`<span class="av" style="background:${a.col}">${esc((a.title||"?").replace(/^(Escapada a|Mis|App)\s+/i,"").trim()[0]||"?")}${/^ev:|^\(/.test(a.key)?"":`<img src="../${a.key.split("/").map(encodeURIComponent).join("/")}/apple-touch-icon.png?d=${ymd(new Date())}" alt="" loading="lazy" onerror="this.remove()">`}</span>`}
 function lastTxt(a){const recent=a.last&&Date.now()-a.last<3600e3;return a.last?(recent?'<i>● </i>':"")+"Última vez "+ago(a.last):(LS.get("pav-desde")?"Nada desde que empezaste a contar":"Sin actividad")}
 function actCard(stats,col,title){const r=range();let vals,labels,sub;
   if(per==="hoy"){const by=new Array(24).fill(0);const today=ymd(new Date());localHourly(stats).forEach(x=>{if(ymd(x.t)===today)by[x.t.getHours()]+=x.n});vals=by;labels=by.map((_,i)=>i%3?"":i+"h");sub="visitas por hora"}
