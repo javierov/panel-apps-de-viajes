@@ -189,7 +189,7 @@ async function load(){
    Una app pasa a «Viajes terminados» si nadie la usa en DIAS_SIN_USO días; vuelve sola a «Tus apps» en cuanto alguien la abre.
    Las de USO PERMANENTE no pasan nunca: al crear una app de uso permanente, añadir aquí su clave (la primera parte de su dirección). */
 const DIAS_SIN_USO=5;
-const PERMANENTES={"(portafolio)":"Portafolio","viajes-por-catalunya":"Viajes por Catalunya"};
+const PERMANENTES={"(portafolio)":"Portafolio","viajes-por-catalunya":"Viajes por Catalunya","app":"Viajes por Catalunya (Android)"};/* «app»: la app de Google Play manda sus visitas como /app */
 let ACT=null;/* {at, hits}: lo de los últimos 90 días (se vuelve a pedir cada 15 min) */
 async function loadAct(){if(ACT&&Date.now()-ACT.at<15*60e3)return;
   const s=new Date();s.setDate(s.getDate()-90);s.setHours(0,0,0,0);const q={start:s.toISOString().replace(/\.\d+Z$/,"Z"),end:new Date(Date.now()+60e3).toISOString().replace(/\.\d+Z$/,"Z")};
