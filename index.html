@@ -59,6 +59,7 @@ header{position:sticky;top:0;z-index:5;background:rgb(11 12 15/.92);backdrop-fil
 .chev{width:18px;height:18px;flex:none;color:var(--mute);transition:transform .2s}
 .ah[aria-expanded=true] .chev{transform:rotate(180deg)}
 .noanim .bar .bt i{animation:none}
+.perm.bot{color:#e8a35c}
 .perm{font-size:11px;font-weight:600;line-height:1;color:var(--ok);border:1px solid currentColor;border-radius:99px;padding:2px 7px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 details.past>summary{list-style:none;cursor:pointer}details.past>summary::-webkit-details-marker{display:none}
 details.past>summary h2::after{content:" ▸";font-size:.7em;opacity:.6}details.past[open]>summary h2::after{content:" ▾"}
@@ -247,7 +248,12 @@ const SUB={c:{},old:{}};/* caché de esta carga; mientras llega lo nuevo se mues
 const RN=(()=>{try{return new Intl.DisplayNames(["es"],{type:"region"})}catch(e){return null}})();
 /* bandera como imagen: Windows no dibuja los emojis de banderas (salía «CL Chile») */
 const flagImg=c=>/^[A-Z]{2}$/.test(c)?`<img class="flg" src="https://flagcdn.com/w40/${c.toLowerCase()}.png" alt="" loading="lazy" onerror="this.remove()">`:"";
-function locItems(x){return(x||[]).filter(s=>s.count>0).map(s=>{const c=String(s.id||"").split("-")[0].toUpperCase();let n=s.name||s.id||"?";try{if(RN&&/^[A-Z]{2}$/.test(c))n=RN.of(c)}catch(e){}return[n,s.count,flagImg(c)]})}
+/* países donde no hay viajeros: lo que llega de ahí casi seguro son los equipos de prueba de Google Play y robots en la nube (Javier, 5 dic). Es una estimación: no se resta de los totales */
+const ROBOT_PAISES={"US":1};
+const BOT_TAG='<span class="perm bot">probable robot</span>';
+const BOT_NOTE='<p class="note">«Probable robot»: desde ahí no hay viajeros; casi seguro son los equipos de prueba de Google (revisan cada versión de la app de Android) o robots en la nube. Es una estimación y sigue sumando en los totales.</p>';
+const botNote=L=>L.some(x=>x[3])?BOT_NOTE:"";
+function locItems(x){return(x||[]).filter(s=>s.count>0).map(s=>{const c=String(s.id||"").split("-")[0].toUpperCase();let n=s.name||s.id||"?";try{if(RN&&/^[A-Z]{2}$/.test(c))n=RN.of(c)}catch(e){}return[n,s.count,flagImg(c),ROBOT_PAISES[c]?BOT_TAG:""]})}
 function sideFor(id,pids,pages){/* devuelve lo que ya llegó, o null y lo pide */
   const S=DATA&&DATA.side;if(!S||S.later||!pids||!pids.length)return{none:true};
   id=per+"|"+(LS.get("pav-desde")||"")+"|"+id;const prev=SUB.old[id]&&SUB.old[id].done?SUB.old[id]:null;
@@ -267,7 +273,7 @@ function appSide(a){
   if(!r)return card("Desde dónde",`<p class="empty">Cargando…</p>`);
   const sys=r.systems?barsList(r.systems.filter(x=>x.count>0).map(x=>[x.name||x.id,x.count]),a.col):'<p class="note">—</p>';
   const siz=r.sizes?barsList(r.sizes.filter(x=>x.count>0).map(x=>[sizeName(x.name||x.id),x.count]),a.col):'<p class="note">—</p>';
-  return card("Desde dónde",(r.locations===null?'<p class="note">No pude cargarlo ahora.</p>':barsList(locItems(r.locations),a.col))+`<p class="note">${CONX} ${dayNote()} Cuenta personas distintas por día, por eso puede no coincidir con las visitas.</p>`,"según su conexión a internet")
+  return card("Desde dónde",(r.locations===null?'<p class="note">No pude cargarlo ahora.</p>':barsList(locItems(r.locations),a.col)+botNote(locItems(r.locations)))+`<p class="note">${CONX} ${dayNote()} Cuenta personas distintas por día, por eso puede no coincidir con las visitas.</p>`,"según su conexión a internet")
     +card("Con qué equipo",`<div class="list2"><div><h3 class="note" style="margin:0 0 8px">Sistema</h3>${sys}</div><div><h3 class="note" style="margin:0 0 8px">Pantalla</h3>${siz}</div></div>`)}
 function demoSide(){/* países de las demos: se piden en segundo plano después de la carga */
   if(!DATA||DATA.side.later)return;demos().forEach(p=>Object.values(p.apps).forEach(a=>sideFor("demo:"+p.who+"|"+a.app,a.open.length?a.open:a.all,["locations"])))}
@@ -309,7 +315,7 @@ function spark(vals,col){const W=64,H=28,max=Math.max(1,...vals),n=vals.length;i
   const pts=vals.map((v,i)=>[(i/(n-1))*W,H-2-(H-6)*v/max]);const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join("");
   return `<svg class="spark" viewBox="0 0 ${W} ${H}"><path d="${d} L${W} ${H} L0 ${H}Z" fill="${col}" opacity=".15"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/></svg>`}
 function barsList(items,col){if(!items.length)return'<div class="empty">Todavía nada.</div>';const max=Math.max(1,...items.map(x=>x[1]));
-  return '<div class="bars">'+items.map(([l,v,h])=>`<div class="bar${v?"":" zero"}"><span class="bl">${h||""}${esc(l)}</span><span class="bv">${v}</span><span class="bt"><i style="width:${v?Math.max(4,100*v/max):0}%;background:${col||"var(--ac)"}"></i></span></div>`).join("")+"</div>"}
+  return '<div class="bars">'+items.map(([l,v,h,t])=>`<div class="bar${v?"":" zero"}"><span class="bl">${h||""}${esc(l)}${t||""}</span><span class="bv">${v}</span><span class="bt"><i style="width:${v?Math.max(4,100*v/max):0}%;background:${col||"var(--ac)"}"></i></span></div>`).join("")+"</div>"}
 function heat(hh,col){const by=new Array(24).fill(0);hh.forEach(x=>{by[x.t.getHours()]+=x.n});const max=Math.max(1,...by);
   return `<div class="heat">${by.map((v,h)=>`<i title="${h}:00 · ${v}" style="${v?`background:${col};opacity:${.25+.75*v/max}`:""}"></i>`).join("")}</div><div class="hl"><span>0 h</span><span>6</span><span>12</span><span>18</span><span>23 h</span></div>`}
 const flag=c=>{c=String(c||"").split("-")[0].toUpperCase();return /^[A-Z]{2}$/.test(c)?String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)))+" ":""};
@@ -340,7 +346,7 @@ function actCard(stats,col,title){const r=range();let vals,labels,sub;
   if(per==="hoy"){const by=new Array(24).fill(0);const today=ymd(new Date());localHourly(stats).forEach(x=>{if(ymd(x.t)===today)by[x.t.getHours()]+=x.n});vals=by;labels=by.map((_,i)=>i%3?"":i+"h");sub="visitas por hora"}
   else{const map={};stats.forEach(s=>{map[s.day]=(map[s.day]||0)+(s.daily||0)});const days=[];const d=new Date(r.start+"T12:00:00");for(let i=0;i<r.days;i++){days.push(ymd(d));d.setDate(d.getDate()+1)}vals=days.map(x=>map[x]||0);labels=days.map(dlabel);sub="visitas por día"}
   return`<section class="card"><div class="ch"><h2>${title||"Actividad"}</h2><em>${sub}</em></div><div class="cb">${barsChart(vals,labels,150,col)}</div></section>`}
-function kpis(list){return`<div class="kpis">${list.map(([v,l])=>`<div class="kpi"><b>${typeof v==="number"?fmtN(v):v}</b><span>${l}</span></div>`).join("")}</div>`}
+function kpis(list){return`<div class="kpis"${list.length===2?' style="grid-template-columns:repeat(2,1fr)"':""}>${list.map(([v,l])=>`<div class="kpi"><b>${typeof v==="number"?fmtN(v):v}</b><span>${l}</span></div>`).join("")}</div>`}
 function demoBlock(p,a,i){const top=a.acts.sort((x,y)=>y[1]-x[1]).slice(0,6);const col=COLS[(i+3)%COLS.length];
   return`<div class="dp-a"><b>${esc(a.app)}</b>${demoLoc(p,a)} <span class="note">· abrió ${a.opens} ${a.opens===1?"vez":"veces"}${a.max?" · llegó a "+a.max+" min seguidos":""}</span>${top.length?barsList(top,col):'<div class="empty">Solo la abrió, sin tocar nada.</div>'}</div>`}
 function person(p,i,inner){return`<div class="demo-p"><div class="dp-h"><span class="av" style="background:${COLS[(i+3)%COLS.length]}">${esc(p.who[0].toUpperCase())}</span><span class="an"><b>${esc(p.who==="portafolio"?"Portafolio sin etiqueta":p.who[0].toUpperCase()+p.who.slice(1))}</b><small>Última vez ${p.last?ago(p.last):"—"}</small></span></div>${inner}</div>`}
@@ -382,20 +388,15 @@ function homeScreen(apps,D){
   h+=actCard(apps.filter(a=>!a.folio).flatMap(a=>a.stats));
   const S=DATA.side;const tl=x=>(x||[]).filter(s=>s.count>0).map(s=>[(s.name||s.id||"?"),s.count]);
   if(S.later)h+=`<section class="card"><div class="ch"><h2>Desde dónde y con qué equipo</h2></div><div class="cb"><p class="empty">Aparecerá desde mañana. GoatCounter guarda el país y el equipo por día completo, así que el día en que empezaste a contar no se puede separar.</p></div></section>`;
-  else{h+=`<section class="card"><div class="ch"><h2>Desde dónde</h2><em>según su conexión a internet</em></div><div class="cb">${barsList(locItems(S.locations),"var(--ac2)")}<p class="note">Suma todas las apps, las demos y el portafolio. ${CONX} Para ver el de una sola, entra en esa app. ${dayNote()}</p></div></section>`;
+  else{h+=`<section class="card"><div class="ch"><h2>Desde dónde</h2><em>según su conexión a internet</em></div><div class="cb">${barsList(locItems(S.locations),"var(--ac2)")}${botNote(locItems(S.locations))}<p class="note">Suma todas las apps, las demos y el portafolio. ${CONX} Para ver el de una sola, entra en esa app. ${dayNote()}</p></div></section>`;
     h+=`<section class="card"><div class="ch"><h2>Con qué equipo</h2><em>todas juntas</em></div><div class="cb"><div class="list2"><div><h3 class="note" style="margin:0 0 8px">Sistema</h3>${barsList(tl(S.systems),"var(--ok)")}</div><div><h3 class="note" style="margin:0 0 8px">Navegador</h3>${barsList(tl(S.browsers),"#c9a7ff")}</div></div>
     <h3 class="note" style="margin:14px 0 8px">Pantalla</h3>${barsList((S.sizes||[]).filter(s=>s.count>0).map(s=>[sizeName(s.name||s.id),s.count]),"#6fd6e8")}</div></section>`}
   return h}
-function appScreen(a,D){
-  const mine=D.map((p,i)=>({p,i,list:Object.values(p.apps).filter(x=>matchApp(a,x.app))})).filter(x=>x.list.length);
-  let h=kpis([[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"],[mine.length,mine.length===1?"demo":"demos"]]);
+function appScreen(a,D){/* «Demos de esta app» quitado (Javier, 5 dic): nadie usa las demos */
+  let h=kpis([[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
   h+=actCard(a.stats,a.col);
   h+=`<section class="card"><div class="ch"><h2>Cómo la usan</h2></div><div class="cb ad">${detail(a)}</div></section>`;
   h+=appSide(a);
-  if(!a.folio||mine.length){h+=`<section class="card"><div class="ch"><h2>Demos de esta app</h2><em>enlaces con ?de=</em></div><div class="cb">`;
-    if(!mine.length)h+=`<p class="empty">Nadie ha abierto esta app con un enlace de demo en este periodo.</p>`;
-    mine.forEach(({p,i,list})=>{h+=person(p,i,list.map(x=>demoBlock(p,x,i)).join(""))});
-    h+="</div></section>"}
   return h}
 function demosScreen(D){
   let h=`<section class="card"><div class="cb" style="padding-top:12px">`;
