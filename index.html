@@ -205,6 +205,8 @@ function appKey(p){const seg=String(p).replace(/^\/+|\/+$/g,"").split("/");retur
    después la que la tiene dentro del título, y solo al final por la ruta (si no, «Europa» caía en /viajeaeuropa-mbfr) */
 function matchPre(apps,pre){const L=Object.values(apps),p=pre.toLowerCase(),w=new RegExp("(^|[^\\p{L}])"+p.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^\\p{L}])","iu");
   return L.find(x=>w.test(x.title))||L.find(x=>x.title.toLowerCase().includes(p))||L.find(x=>x.key.toLowerCase().includes(p))}
+/* instalaciones: la app manda «primera apertura» solo la primera vez que se abre en un teléfono (Viajes por Catalunya desde la 1.0.6). Cuenta como toque NO */
+const INSTALA="primera apertura";
 function group(){
   const apps={},byName={};
   const pv=DATA.hits.filter(h=>!h.event),ev=DATA.hits.filter(h=>h.event&&!/^demo:/.test(h.path));
@@ -229,7 +231,8 @@ function group(){
     if(act==="abrió el portafolio"){a.visits+=h.count;a.stats=a.stats.concat(h.stats||[]);a.pids.push(h.path_id)}else a.ev.push({act,n:h.count,stats:h.stats})});
   const list=Object.values(apps).map(a=>{const hh=localHourly(a.stats).concat(...a.ev.map(e=>localHourly(e.stats)));
     a.last=hh.length?Math.max(...hh.map(x=>+x.t))+3599e3:0;if(a.last>Date.now())a.last=Date.now();
-    a.actions=a.ev.filter(e=>!/^usó \d+ min$/.test(e.act)).reduce((s,e)=>s+e.n,0);
+    a.actions=a.ev.filter(e=>!/^usó \d+ min$/.test(e.act)&&e.act!==INSTALA).reduce((s,e)=>s+e.n,0);
+    a.installs=a.ev.filter(e=>e.act===INSTALA).reduce((s,e)=>s+e.n,0);
     if(a.last&&ymd(new Date(a.last))>(a.lastDay||""))a.lastDay=ymd(new Date(a.last));
     a.perm=!!PERMANENTES[a.key];a.idle=daysSince(a.lastDay);a.past=!a.perm&&a.idle>=DIAS_SIN_USO;return a});
   list.sort((a,b)=>b.last-a.last||b.visits-a.visits);
@@ -393,7 +396,8 @@ function homeScreen(apps,D){
     <h3 class="note" style="margin:14px 0 8px">Pantalla</h3>${barsList((S.sizes||[]).filter(s=>s.count>0).map(s=>[sizeName(s.name||s.id),s.count]),"#6fd6e8")}</div></section>`}
   return h}
 function appScreen(a,D){/* «Demos de esta app» quitado (Javier, 5 dic): nadie usa las demos */
-  let h=kpis([[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
+  let h=kpis([...(a.installs?[[a.installs,a.installs===1?"instalación":"instalaciones"]]:[]),[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
+  if(a.installs)h+=`<p class="note" style="margin:-4px 0 12px">Instalaciones: teléfonos que abrieron la app por primera vez en este periodo. Si alguien la instala y nunca la abre, no cuenta; si la reinstala, cuenta otra vez.</p>`;
   h+=actCard(a.stats,a.col);
   h+=`<section class="card"><div class="ch"><h2>Cómo la usan</h2></div><div class="cb ad">${detail(a)}</div></section>`;
   h+=appSide(a);
@@ -412,6 +416,7 @@ function detail(a){
     if(m=t.match(/^pestaña:? (.+)$/))cat.tab.push([m[1],e.n]);
     else if(m=t.match(/^abrió parada: (.+)$/))cat.stop.push([m[1],e.n]);
     else if(m=t.match(/^cómo llegar: (.+)$/))cat.go.push([m[1],e.n]);
+    else if(t===INSTALA)return;
     else if(m=t.match(/^usó (\d+) min$/))cat.time[m[1]]=(cat.time[m[1]]||0)+e.n;
     else if(m=t.match(/^estilo: (.+)$/))cat.style.push([m[1],e.n]);
     else if(m=t.match(/^tocó: (.+)$/))(cat.tap=cat.tap||[]).push([m[1],e.n]);
