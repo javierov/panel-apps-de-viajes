@@ -283,7 +283,7 @@ const MENU_FIJO={"app":["Todos","Ruta pastelera","Cerca de Barcelona","Costa nor
 /* iconos que no están en ../<clave>/apple-touch-icon.png */
 const ICONOS={"app":"iconos/app.png"};
 /* apps que todavía no mandan «usó N min» */
-const SIN_TIEMPO={"app":"La app de Android aún no mide cuánto rato se usa (llega en la próxima versión)."};
+const SIN_TIEMPO={};
 function menuFor(key){if(!key||/^\(|^ev:/.test(key))return{fail:true};
   if(MENU_FIJO[key])return{done:true,tabs:MENU_FIJO[key]};
   if(MENU[key])return MENU[key].done?MENU[key]:null;
