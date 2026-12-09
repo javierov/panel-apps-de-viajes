@@ -224,7 +224,7 @@ function group(){
   ev.forEach(h=>{const i=h.path.indexOf(" · ");const pre=i>0?h.path.slice(0,i):"Otras";const act=i>0?h.path.slice(i+3):h.path;
     let a=matchPre(apps,pre);
     if(!a)a=apps["ev:"+pre]||(apps["ev:"+pre]={key:"ev:"+pre,title:pre,visits:0,stats:[],ev:[],pids:[]});
-    a.short=pre;a.ev.push({act,n:h.count,stats:h.stats})});
+    a.short=pre;a.ev.push({act,n:h.count,stats:h.stats,pid:h.path_id})});
   /* el portafolio solo manda eventos «demo:<tag> · Portafolio · …»: se muestra como una app más */
   DATA.hits.filter(h=>h.event&&/^demo:[^·]+ · Portafolio · /.test(h.path)).forEach(h=>{const act=h.path.split(" · ").slice(2).join(" · ");
     const a=apps["(portafolio)"]||(apps["(portafolio)"]={key:"(portafolio)",title:"Portafolio",visits:0,stats:[],ev:[],short:"Portafolio",pids:[],folio:true});
@@ -233,6 +233,7 @@ function group(){
     a.last=hh.length?Math.max(...hh.map(x=>+x.t))+3599e3:0;if(a.last>Date.now())a.last=Date.now();
     a.actions=a.ev.filter(e=>!/^usó \d+ min$/.test(e.act)&&e.act!==INSTALA).reduce((s,e)=>s+e.n,0);
     a.installs=a.ev.filter(e=>e.act===INSTALA).reduce((s,e)=>s+e.n,0);
+    a.instPids=a.ev.filter(e=>e.act===INSTALA&&e.pid!=null).map(e=>e.pid);
     if(a.last&&ymd(new Date(a.last))>(a.lastDay||""))a.lastDay=ymd(new Date(a.last));
     a.perm=!!PERMANENTES[a.key];a.idle=daysSince(a.lastDay);a.past=!a.perm&&a.idle>=DIAS_SIN_USO;return a});
   list.sort((a,b)=>b.last-a.last||b.visits-a.visits);
@@ -395,9 +396,15 @@ function homeScreen(apps,D){
     h+=`<section class="card"><div class="ch"><h2>Con qué equipo</h2><em>todas juntas</em></div><div class="cb"><div class="list2"><div><h3 class="note" style="margin:0 0 8px">Sistema</h3>${barsList(tl(S.systems),"var(--ok)")}</div><div><h3 class="note" style="margin:0 0 8px">Navegador</h3>${barsList(tl(S.browsers),"#c9a7ff")}</div></div>
     <h3 class="note" style="margin:14px 0 8px">Pantalla</h3>${barsList((S.sizes||[]).filter(s=>s.count>0).map(s=>[sizeName(s.name||s.id),s.count]),"#6fd6e8")}</div></section>`}
   return h}
+/* instalaciones sin los países «probable robot» (Javier, 9 dic): los equipos de prueba de Google abren cada versión en teléfonos limpios y contaban como instalaciones */
+function instNoBot(a){if(!a.installs)return{n:0};const L=sideFor("inst:"+a.key,a.instPids,["locations"]);
+  if(L&&L.none)return{n:a.installs,all:true};if(!L||!L.locations)return{n:null};
+  const bot=L.locations.filter(s=>ROBOT_PAISES[String(s.id||"").split("-")[0].toUpperCase()]).reduce((t,s)=>t+s.count,0);
+  return{n:Math.max(0,a.installs-bot),bot:Math.min(bot,a.installs)}}
 function appScreen(a,D){/* «Demos de esta app» quitado (Javier, 5 dic): nadie usa las demos */
-  let h=kpis([...(a.installs?[[a.installs,a.installs===1?"instalación":"instalaciones"]]:[]),[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
-  if(a.installs)h+=`<p class="note" style="margin:-4px 0 12px">Instalaciones: teléfonos que abrieron la app por primera vez en este periodo. Si alguien la instala y nunca la abre, no cuenta; si la reinstala, cuenta otra vez.</p>`;
+  const I=instNoBot(a);
+  let h=kpis([...(a.installs?[[I.n==null?"…":I.n,I.n===1?"instalación":"instalaciones"]]:[]),[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
+  if(a.installs)h+=`<p class="note" style="margin:-4px 0 12px">Instalaciones: teléfonos que abrieron la app por primera vez en este periodo. Si alguien la instala y nunca la abre, no cuenta; si la reinstala, cuenta otra vez. ${I.all?"Hoy incluye Estados Unidos: el país se separa desde mañana.":I.bot?`No cuenta ${I.bot} desde Estados Unidos (probable robot: equipos de prueba de Google).`:"No cuenta las que llegan desde Estados Unidos (probable robot)."}</p>`;
   h+=actCard(a.stats,a.col);
   h+=`<section class="card"><div class="ch"><h2>Cómo la usan</h2></div><div class="cb ad">${detail(a)}</div></section>`;
   h+=appSide(a);
