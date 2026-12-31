@@ -209,6 +209,8 @@ function matchPre(apps,pre){const L=Object.values(apps),p=pre.toLowerCase(),w=ne
   return L.find(x=>w.test(x.title))||L.find(x=>x.title.toLowerCase().includes(p))||L.find(x=>x.key.toLowerCase().includes(p))}
 /* instalaciones: la app manda «primera apertura» solo la primera vez que se abre en un teléfono (Viajes por Catalunya desde la 1.0.6). Cuenta como toque NO */
 const INSTALA="primera apertura";
+/* las apps web mandan además el tipo de teléfono: «primera apertura · iPhone» (Egipto y la base, desde el 31 dic) */
+const esInst=t=>t===INSTALA||t.startsWith(INSTALA+" · ");
 function group(){
   const apps={},byName={};
   const pv=DATA.hits.filter(h=>!h.event),ev=DATA.hits.filter(h=>h.event&&!/^demo:/.test(h.path));
@@ -233,9 +235,9 @@ function group(){
     if(act==="abrió el portafolio"){a.visits+=h.count;a.stats=a.stats.concat(h.stats||[]);a.pids.push(h.path_id)}else a.ev.push({act,n:h.count,stats:h.stats})});
   const list=Object.values(apps).map(a=>{const hh=localHourly(a.stats).concat(...a.ev.map(e=>localHourly(e.stats)));
     a.last=hh.length?Math.max(...hh.map(x=>+x.t))+3599e3:0;if(a.last>Date.now())a.last=Date.now();
-    a.actions=a.ev.filter(e=>!/^usó \d+ min$/.test(e.act)&&e.act!==INSTALA).reduce((s,e)=>s+e.n,0);
-    a.installs=a.ev.filter(e=>e.act===INSTALA).reduce((s,e)=>s+e.n,0);
-    a.instPids=a.ev.filter(e=>e.act===INSTALA&&e.pid!=null).map(e=>e.pid);
+    a.actions=a.ev.filter(e=>!/^usó \d+ min$/.test(e.act)&&!esInst(e.act)&&!/^abrió desde el /.test(e.act)).reduce((s,e)=>s+e.n,0);
+    a.installs=a.ev.filter(e=>esInst(e.act)).reduce((s,e)=>s+e.n,0);
+    a.instPids=a.ev.filter(e=>esInst(e.act)&&e.pid!=null).map(e=>e.pid);
     if(a.last&&ymd(new Date(a.last))>(a.lastDay||""))a.lastDay=ymd(new Date(a.last));
     a.perm=!!PERMANENTES[a.key];a.idle=daysSince(a.lastDay);a.past=!a.perm&&a.idle>=DIAS_SIN_USO;return a});
   list.sort((a,b)=>b.last-a.last||b.visits-a.visits);
@@ -407,7 +409,9 @@ function instNoBot(a){if(!a.installs)return{n:0};const L=sideFor("inst:"+a.key,a
 function appScreen(a,D){/* «Demos de esta app» quitado (Javier, 5 dic): nadie usa las demos */
   const I=instNoBot(a);
   let h=kpis([...(a.installs?[[I.n==null?"…":I.n,I.n===1?"instalación":"instalaciones"]]:[]),[a.visits,a.folio?(a.visits===1?"apertura":"aperturas"):(a.visits===1?"visita":"visitas")],[a.actions,a.actions===1?"toque":"toques"]]);
-  if(a.installs)h+=`<p class="note" style="margin:-4px 0 12px">Instalaciones: teléfonos que abrieron la app por primera vez en este periodo. Si alguien la instala y nunca la abre, no cuenta; si la reinstala, cuenta otra vez. ${I.all?"Hoy incluye Estados Unidos: el país se separa desde mañana.":I.bot?`No cuenta ${I.bot} desde Estados Unidos (probable robot: equipos de prueba de Google).`:"No cuenta las que llegan desde Estados Unidos (probable robot)."}</p>`;
+  const inT={};a.ev.forEach(e=>{if(e.act.startsWith(INSTALA+" · ")){const k=e.act.slice(INSTALA.length+3);inT[k]=(inT[k]||0)+e.n}});const inL=Object.entries(inT).sort((x,y)=>y[1]-x[1]);
+  if(inL.length)h+=`<section class="card"><div class="ch"><h2>Instalada en</h2><em>teléfonos, no personas</em></div><div class="cb">${barsList(inL,a.col)}<p class="note">Cuenta una vez cada teléfono, cuando la instalan o la abren por primera vez desde su icono. Si alguien la borra y la vuelve a instalar, puede contar otra vez.</p></div></section>`;
+  else if(a.installs)h+=`<p class="note" style="margin:-4px 0 12px">Instalaciones: teléfonos que abrieron la app por primera vez en este periodo. Si alguien la instala y nunca la abre, no cuenta; si la reinstala, cuenta otra vez. ${I.all?"Hoy incluye Estados Unidos: el país se separa desde mañana.":I.bot?`No cuenta ${I.bot} desde Estados Unidos (probable robot: equipos de prueba de Google).`:"No cuenta las que llegan desde Estados Unidos (probable robot)."}</p>`;
   h+=actCard(a.stats,a.col);
   h+=`<section class="card"><div class="ch"><h2>Cómo la usan</h2></div><div class="cb ad">${detail(a)}</div></section>`;
   h+=appSide(a);
@@ -426,7 +430,12 @@ function detail(a){
     if(m=t.match(/^pestaña:? (.+)$/))cat.tab.push([sinJero(m[1]),e.n]);
     else if(m=t.match(/^abrió parada: (.+)$/))cat.stop.push([m[1],e.n]);
     else if(m=t.match(/^cómo llegar: (.+)$/))cat.go.push([m[1],e.n]);
-    else if(t===INSTALA)return;
+    else if(esInst(t))return;
+    else if(m=t.match(/^abrió desde (el icono|el enlace)$/))(cat.from=cat.from||[]).push([m[1]==="el icono"?"Desde el icono (instalada)":"Desde el enlace",e.n]);
+    else if(m=t.match(/^escuchó (.+)$/))(cat.aud=cat.aud||[]).push([m[1].replace(/^(audioguía|audio): /,"").replace(/^ruta: (.+) · \d+ (.+)$/,"$2 · $1"),e.n]);
+    else if(m=t.match(/^terminó (.+)$/))(cat.fin=cat.fin||[]).push([m[1].replace(/^(audioguía|audio): /,"").replace(/^ruta: (.+) · \d+ (.+)$/,"$2 · $1"),e.n]);
+    else if(m=t.match(/^Útil, abrió: (.+)$/))(cat.util=cat.util||[]).push([m[1],e.n]);
+    else if(m=t.match(/^(?:desplegó|leyó el secreto|abrió un secreto|abrió la ruta): (.+)$/))(cat.leyo=cat.leyo||[]).push([(/^abrió un|^leyó/.test(t)?"Secreto: ":/^abrió la/.test(t)?"Ruta: ":"")+m[1],e.n]);
     else if(m=t.match(/^usó (\d+) min$/))cat.time[m[1]]=(cat.time[m[1]]||0)+e.n;
     else if(m=t.match(/^estilo: (.+)$/))cat.style.push([m[1],e.n]);
     else if(m=t.match(/^tocó: (.+)$/))(cat.tap=cat.tap||[]).push([m[1],e.n]);
@@ -443,6 +452,11 @@ function detail(a){
     s+=`<h3>Pestañas</h3>${barsList(inMenu,a.col)}<p class="note">Todas las pestañas que trae la app, en el orden del menú${unused?` · ${unused===1?"1 sin usar":unused+" sin usar"}`:""}.</p>`;
     if(extra.length)s+=`<h3>Otras páginas</h3>${barsList(extra,a.col)}`}
   else s+=`<h3>Pestañas</h3>${M?"":'<p class="note">Leyendo el menú de la app…</p>'}${barsList(srt(cat.tab),a.col)}`;
+  if(cat.from)s=`<h3>Cómo la abren</h3>${barsList(srt(cat.from),a.col)}<p class="note">«Desde el icono» es quien ya la tiene instalada. «Desde el enlace», quien vuelve al mensaje o al correo.</p>`+s;
+  if(cat.util)s+=`<h3>Qué abren en Útil</h3>${barsList(srt(cat.util),a.col)}`;
+  if(cat.aud)s+=`<h3>Audios que escuchan</h3>${barsList(srt(cat.aud).slice(0,20),a.col)}`;
+  if(cat.fin)s+=`<h3>Audios que terminan</h3>${barsList(srt(cat.fin).slice(0,20),a.col)}`;
+  if(cat.leyo)s+=`<h3>Qué leen</h3>${barsList(srt(cat.leyo).slice(0,20),a.col)}`;
   if(cat.stop.length)s+=`<h3>Paradas que abrieron</h3>${barsList(srt(cat.stop).slice(0,10),a.col)}`;
   if(cat.go.length)s+=`<h3>«Cómo llegar» a…</h3>${barsList(srt(cat.go).slice(0,10),a.col)}`;
   if(cat.other.length)s+=`<h3>Otras acciones</h3>${barsList(srt(cat.other),a.col)}`;
